@@ -81,6 +81,15 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center bg-black/25 border border-white/20 rounded-xl px-2.5 py-1.5 text-xs">
+          <span class="text-white/80 mr-1.5 hidden sm:inline">Senkron Kodu:</span>
+          <input id="depoRoomCodeInput" type="text" value="POSKIRAN-ANA" maxlength="24"
+            class="bg-transparent font-mono-num font-bold text-white w-28 sm:w-32 focus:outline-none uppercase"
+            title="Anlık Takip uygulaması ile aynı senkron kodunu girin" />
+          <button type="button" onclick="applyDepoRoomCode()" class="ml-1 px-2.5 py-1 bg-white/20 hover:bg-white/30 text-white rounded-lg text-[11px] font-bold transition cursor-pointer">
+            Bağla
+          </button>
+        </div>
         <button type="button" onclick="openOrderForm()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-emerald-900 hover:bg-emerald-50 text-xs font-black shadow transition cursor-pointer">
           <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i>
           <span>Yeni Sipariş Aç</span>
@@ -248,10 +257,67 @@
 
   <script>
     const STORAGE_KEY = 'poskiran_depo_orders_v1';
+    const ROOM_PREF_KEY = 'poskiran_active_room_code';
+    const SYNC_PREFIX = 'poskiran_sync_';
+    const CLOUD_TEXTDB_BASE = 'https://textdb.dev/api/data';
     const DEFAULT_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
     let orders = [];
     let expandedOrderId = null;
+    let activeRoomCode = 'POSKIRAN-ANA';
     let orderSizeRows = DEFAULT_SIZES.map(sz => ({ stockName: '', size: sz, qty: 0, unit: 'ADET' }));
+
+    function normalizeRoomCode(roomCode) {
+      return String(roomCode || 'POSKIRAN-ANA')
+        .trim()
+        .toUpperCase()
+        .replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G')
+        .replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C')
+        .replace(/[^A-Z0-9_-]/g, '') || 'POSKIRAN-ANA';
+    }
+
+    function getSavedRoomCode() {
+      try {
+        return normalizeRoomCode(localStorage.getItem(ROOM_PREF_KEY));
+      } catch (e) {
+        return 'POSKIRAN-ANA';
+      }
+    }
+
+    window.applyDepoRoomCode = () => {
+      const inp = document.getElementById('depoRoomCodeInput');
+      activeRoomCode = normalizeRoomCode(inp ? inp.value : 'POSKIRAN-ANA');
+      if (inp) inp.value = activeRoomCode;
+      try { localStorage.setItem(ROOM_PREF_KEY, activeRoomCode); } catch (e) {}
+      syncOrdersToCloud();
+      showToast(`Senkron kodu "${activeRoomCode}" olarak ayarlandı ve eşitlendi.`);
+    };
+
+    async function syncOrdersToCloud() {
+      const ts = Date.now();
+      const payload = {
+        roomCode: activeRoomCode,
+        updatedAt: ts,
+        orders
+      };
+      try {
+        localStorage.setItem(`${SYNC_PREFIX}${activeRoomCode}_depo`, JSON.stringify(payload));
+      } catch (e) {}
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          const bc = new BroadcastChannel('poskiran_sync_bus');
+          bc.postMessage({ type: 'DEPO_UPDATE', roomCode: activeRoomCode, updatedAt: ts, orders });
+          bc.close();
+        }
+      } catch (e) {}
+      try {
+        const slot = `poskiran_konf_${activeRoomCode.toLowerCase()}_depo`;
+        await fetch(`${CLOUD_TEXTDB_BASE}/${slot}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify(payload)
+        });
+      } catch (e) {}
+    }
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -298,6 +364,7 @@
         showToast('Siparişler kaydedilemedi!', true);
       }
       updateStats();
+      syncOrdersToCloud();
     }
 
     function updateStats() {
@@ -657,6 +724,9 @@
     }
 
     window.onload = () => {
+      activeRoomCode = getSavedRoomCode();
+      const rInp = document.getElementById('depoRoomCodeInput');
+      if (rInp) rInp.value = activeRoomCode;
       document.getElementById('ordDate').value = new Date().toISOString().slice(0, 10);
       loadOrders();
       renderOrderSizeRows();
