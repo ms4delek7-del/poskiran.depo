@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#047857" />
+  <title>POSKIRAN KONFEKSİYON — DEPO YÖNETİMİ</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- PNG & PDF Export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 6px;
+    }
+    @keyframes emeraldFlow {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .header-emerald-animated {
+      background: linear-gradient(270deg, #065f46, #059669, #0f766e, #10b981, #065f46);
+      background-size: 300% 300%;
+      animation: emeraldFlow 6s ease infinite;
+    }
+    .text-red-animated {
+      background: linear-gradient(270deg, #dc2626, #ef4444, #991b1b, #f43f5e, #dc2626);
+      background-size: 300% 300%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: emeraldFlow 3s ease infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ÜST BAŞLIK -->
+  <header class="header-emerald-animated text-white shadow-lg border-b border-emerald-900/50 sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-white/15 backdrop-blur-xs border border-white/25 flex items-center justify-center shadow-md shrink-0">
+          <i data-lucide="clipboard-list" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-xl font-black tracking-tight leading-tight">
+            POSKIRAN KONFEKSİYON <span class="text-emerald-200">—</span> <span class="text-amber-200">DEPO YÖNETİMİ</span>
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="openOrderForm()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-emerald-900 hover:bg-emerald-50 text-xs font-black shadow transition cursor-pointer">
+          <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i>
+          <span>Yeni Sipariş Aç</span>
+        </button>
+        <button type="button" onclick="switchView('list')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-black/25 hover:bg-black/35 border border-white/20 text-white text-xs font-bold transition cursor-pointer">
+          <i data-lucide="list" class="w-4 h-4"></i>
+          <span>Kayıtlı Siparişler (<span id="orderCountBadge">0</span>)</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ANA İÇERİK -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-5 space-y-5">
+
+    <!-- ÖZET METRİKLER -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-2xl p-4 border border-slate-300 shadow-xs">
+        <div class="text-[11px] font-extrabold uppercase text-slate-500">Toplam Sipariş</div>
+        <div id="statTotalOrders" class="text-2xl font-black font-mono-num text-slate-900 mt-0.5">0</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-300 shadow-xs">
+        <div class="text-[11px] font-extrabold uppercase text-slate-500">Toplam Adet</div>
+        <div id="statTotalQty" class="text-2xl font-black font-mono-num text-emerald-700 mt-0.5">0</div>
+      </div>
+      <div class="bg-amber-50 rounded-2xl p-4 border border-amber-200 shadow-xs">
+        <div class="text-[11px] font-extrabold uppercase text-amber-800">Hazır / Bekleyen</div>
+        <div id="statReadyOrders" class="text-2xl font-black font-mono-num text-amber-700 mt-0.5">0</div>
+      </div>
+      <div class="bg-emerald-50 rounded-2xl p-4 border border-emerald-200 shadow-xs">
+        <div class="text-[11px] font-extrabold uppercase text-emerald-800">Üretimde</div>
+        <div id="statInProdOrders" class="text-2xl font-black font-mono-num text-emerald-700 mt-0.5">0</div>
+      </div>
+    </div>
+
+    <!-- YENİ SİPARİŞ FORMU PANELİ -->
+    <section id="orderFormSection" class="hidden bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
+      <div class="px-4 sm:px-6 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="formHeaderTitle" class="text-sm sm:text-base font-black tracking-tight">DEPO SİPARİŞ FORMU</h2>
+          <p class="text-xs text-slate-300 mt-0.5">Formu doldurup kaydedin; sipariş kartının altından PNG, PDF alabilir veya üretime gönderebilirsiniz.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="px-3 py-1.5 rounded-xl bg-emerald-600/30 border border-emerald-400/40 text-xs font-mono-num font-bold">
+            Toplam Adet: <span id="orderFormTotalQty" class="text-amber-300">0</span>
+          </div>
+          <button type="button" onclick="closeOrderForm()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold transition cursor-pointer">
+            <i data-lucide="x" class="w-4 h-4"></i>
+            <span>Kapat</span>
+          </button>
+        </div>
+      </div>
+
+      <form id="orderForm" onsubmit="saveOrderFromForm(event)" class="p-4 sm:p-6 space-y-5">
+        <input type="hidden" id="ordEditId" value="" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1">Sipariş No</label>
+            <input id="ordNo" type="text" required placeholder="Örn: SP-2026-001"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold font-mono-num uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1">Sipariş Tarihi</label>
+            <input id="ordDate" type="date" required
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1">Firma / Müşteri</label>
+            <input id="ordCustomer" type="text" required placeholder="Firma Adı"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1">Termin Tarihi</label>
+            <input id="ordDueDate" type="date"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1">Model Kodu / Adı</label>
+            <input id="ordModel" type="text" required placeholder="Örn: MDL-402 PANTOLON"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1">Renk</label>
+            <input id="ordColor" type="text" placeholder="Örn: SİYAH / LACİVERT"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <!-- Stok, Beden, Miktar & Birim Tablosu -->
+        <div class="border border-slate-300 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-100 border-b border-slate-300 flex items-center justify-between gap-2">
+            <span class="text-xs font-black text-slate-800 uppercase">Stok / Beden / Miktar Dağılımı</span>
+            <button type="button" onclick="addOrderSizeRow()" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition cursor-pointer">
+              + Satır Ekle
+            </button>
+          </div>
+          <div class="overflow-x-auto custom-scroll">
+            <table class="w-full text-xs border-collapse">
+              <thead>
+                <tr class="text-white text-[11px] font-black italic uppercase tracking-wide border-b border-slate-900">
+                  <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-[#FF0000] min-w-[200px]">STOK ADI</th>
+                  <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-[#00B050] min-w-[110px]">BEDEN</th>
+                  <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-[#FFC000] text-slate-900 min-w-[120px]">MİKTAR</th>
+                  <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-[#000000] min-w-[120px]">BİRİM</th>
+                  <th class="px-2 py-2.5 text-center bg-slate-800 w-14 not-italic">SİL</th>
+                </tr>
+              </thead>
+              <tbody id="orderSizeRowsBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1">Aksesuar / Depo Malzeme Notları</label>
+            <textarea id="ordAccessories" rows="3" placeholder="Fermuar, düğme, etiket, yıkama talimatı, tela vb."
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        <div class="grid grid-cols-1 gap-3">
+          <div>
+            <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1">Aksesuar / Depo Malzeme Notları</label>
+            <textarea id="ordAccessories" rows="3" placeholder="Fermuar, düğme, etiket, yıkama talimatı, tela vb."
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200">
+          <button type="button" onclick="closeOrderForm()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+            Vazgeç
+          </button>
+          <button type="button" onclick="resetOrderForm()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+            Formu Temizle
+          </button>
+          <button type="submit" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow transition cursor-pointer">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            <span>Siparişi Kaydet</span>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- KAYITLI SİPARİŞLER LİSTESİ -->
+    <section id="orderListSection" class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm sm:text-base font-black text-slate-900 uppercase">Kayıtlı Siparişler</h2>
+        <input id="searchOrdersInput" type="text" oninput="renderSavedOrders()" placeholder="Sipariş no, firma veya model ara..."
+          class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold w-full sm:w-72 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+      </div>
+      <div id="savedOrdersContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+  </main>
+
+  <!-- TOAST -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- FOOTER -->
+  <footer class="mt-auto py-5 px-4 border-t border-slate-200 bg-white/60">
+    <div class="max-w-[1440px] mx-auto flex items-center justify-center">
+      <div class="text-sm sm:text-base font-bold tracking-wide text-red-animated" style="font-family: 'Nunito', sans-serif;">
+        Designed By Mehmet Salih DELEK
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const STORAGE_KEY = 'poskiran_depo_orders_v1';
+    const DEFAULT_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+    let orders = [];
+    let expandedOrderId = null;
+    let orderSizeRows = DEFAULT_SIZES.map(sz => ({ stockName: '', size: sz, qty: 0, unit: 'ADET' }));
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getFileStamp() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function showToast(msg, isError = false) {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-bold text-white flex items-center gap-2 ${
+        isError ? 'bg-red-600' : 'bg-slate-900 border border-slate-700'
+      }`;
+      el.innerHTML = `<span class="w-2 h-2 rounded-full ${isError ? 'bg-white' : 'bg-emerald-400'}"></span><span>${msg}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    function loadOrders() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        orders = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(orders)) orders = [];
+      } catch (e) {
+        orders = [];
+      }
+      updateStats();
+    }
+
+    function saveOrders() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+      } catch (e) {
+        showToast('Siparişler kaydedilemedi!', true);
+      }
+      updateStats();
+    }
+
+    function updateStats() {
+      const totalOrders = orders.length;
+      const totalQty = orders.reduce((s, o) => s + (Number(o.totalQty) || 0), 0);
+      const inProd = orders.filter(o => o.status === 'ÜRETİMDE').length;
+      const ready = totalOrders - inProd;
+
+      document.getElementById('orderCountBadge').textContent = String(totalOrders);
+      document.getElementById('statTotalOrders').textContent = totalOrders.toLocaleString('tr-TR');
+      document.getElementById('statTotalQty').textContent = totalQty.toLocaleString('tr-TR');
+      document.getElementById('statReadyOrders').textContent = ready.toLocaleString('tr-TR');
+      document.getElementById('statInProdOrders').textContent = inProd.toLocaleString('tr-TR');
+    }
+
+    window.switchView = (view) => {
+      const formSec = document.getElementById('orderFormSection');
+      const listSec = document.getElementById('orderListSection');
+      if (view === 'list') {
+        formSec.classList.add('hidden');
+        listSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        formSec.classList.remove('hidden');
+        formSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+
+    window.openOrderForm = () => {
+      resetOrderForm();
+      const formSec = document.getElementById('orderFormSection');
+      formSec.classList.remove('hidden');
+      formSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById('ordNo').focus();
+    };
+
+    window.closeOrderForm = () => {
+      document.getElementById('orderFormSection').classList.add('hidden');
+    };
+
+    window.toggleOrderCard = (orderId) => {
+      expandedOrderId = expandedOrderId === orderId ? null : orderId;
+      renderSavedOrders();
+    };
+
+    function calcOrderFormTotal() {
+      const total = orderSizeRows.reduce((s, r) => s + Math.max(0, Number(r.qty) || 0), 0);
+      document.getElementById('orderFormTotalQty').textContent = total.toLocaleString('tr-TR');
+      return total;
+    }
+
+    function renderOrderSizeRows() {
+      const tbody = document.getElementById('orderSizeRowsBody');
+      tbody.innerHTML = orderSizeRows.map((row, idx) => `
+        <tr>
+          <td class="p-1.5 border-r border-slate-200">
+            <input type="text" value="${escapeHtml(row.stockName || '')}" placeholder="Stok adı giriniz..."
+              onchange="updateOrderSizeRow(${idx}, 'stockName', this.value)"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold uppercase focus:outline-none focus:ring-2 focus:ring-red-500" />
+          </td>
+          <td class="p-1.5 border-r border-slate-200">
+            <input type="text" value="${escapeHtml(row.size || '')}" placeholder="Beden"
+              onchange="updateOrderSizeRow(${idx}, 'size', this.value)"
+              class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-bold uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </td>
+          <td class="p-1.5 border-r border-slate-200">
+            <input type="number" min="0" value="${row.qty || ''}" placeholder="0"
+              oninput="updateOrderSizeRow(${idx}, 'qty', this.value)"
+              class="w-full px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-center font-mono-num font-black focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </td>
+          <td class="p-1.5 border-r border-slate-200">
+            <select onchange="updateOrderSizeRow(${idx}, 'unit', this.value)"
+              class="w-full px-2 py-1.5 rounded-lg bg-slate-900 text-white border border-slate-700 text-center text-xs font-black uppercase cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-500">
+              <option value="ADET" ${(row.unit || 'ADET') === 'ADET' ? 'selected' : ''}>ADET</option>
+              <option value="METRE" ${row.unit === 'METRE' ? 'selected' : ''}>METRE</option>
+              <option value="RULO" ${row.unit === 'RULO' ? 'selected' : ''}>RULO</option>
+            </select>
+          </td>
+          <td class="p-1.5 text-center">
+            <button type="button" onclick="removeOrderSizeRow(${idx})" class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition cursor-pointer" title="Satırı Sil">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+      calcOrderFormTotal();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    window.updateOrderSizeRow = (idx, field, val) => {
+      if (!orderSizeRows[idx]) return;
+      if (field === 'qty') {
+        orderSizeRows[idx].qty = Math.max(0, Number(val) || 0);
+        calcOrderFormTotal();
+      } else {
+        orderSizeRows[idx][field] = String(val || '').toUpperCase();
+      }
+    };
+
+    window.addOrderSizeRow = () => {
+      orderSizeRows.push({ stockName: '', size: '', qty: 0, unit: 'ADET' });
+      renderOrderSizeRows();
+    };
+
+    window.removeOrderSizeRow = (idx) => {
+      orderSizeRows.splice(idx, 1);
+      renderOrderSizeRows();
+    };
+
+    window.resetOrderForm = () => {
+      document.getElementById('orderForm').reset();
+      document.getElementById('ordEditId').value = '';
+      document.getElementById('formHeaderTitle').textContent = 'DEPO SİPARİŞ FORMU';
+      document.getElementById('ordDate').value = new Date().toISOString().slice(0, 10);
+      orderSizeRows = DEFAULT_SIZES.map(sz => ({ stockName: '', size: sz, qty: 0, unit: 'ADET' }));
+      renderOrderSizeRows();
+    };
+
+    window.saveOrderFromForm = (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('ordEditId').value;
+      const totalQty = calcOrderFormTotal();
+      const orderObj = {
+        id: editId || `ORD-${Date.now()}`,
+        orderNo: String(document.getElementById('ordNo').value || '').trim().toUpperCase(),
+        date: document.getElementById('ordDate').value || new Date().toISOString().slice(0, 10),
+        customer: String(document.getElementById('ordCustomer').value || '').trim().toUpperCase(),
+        dueDate: document.getElementById('ordDueDate').value || '',
+        model: String(document.getElementById('ordModel').value || '').trim().toUpperCase(),
+        color: String(document.getElementById('ordColor').value || '').trim().toUpperCase(),
+        accessories: String(document.getElementById('ordAccessories').value || '').trim(),
+        sizes: orderSizeRows.map(r => ({
+          stockName: r.stockName || '',
+          size: r.size || '-',
+          qty: Math.max(0, Number(r.qty) || 0),
+          unit: r.unit || 'ADET'
+        })),
+        totalQty,
+        status: 'HAZIR',
+        createdAt: Date.now()
+      };
+
+      if (editId) {
+        const idx = orders.findIndex(o => o.id === editId);
+        if (idx !== -1) {
+          orderObj.status = orders[idx].status || 'HAZIR';
+          orders[idx] = orderObj;
+        }
+      } else {
+        orders.unshift(orderObj);
+      }
+
+      saveOrders();
+      resetOrderForm();
+      closeOrderForm();
+      renderSavedOrders();
+      showToast(`Sipariş (${orderObj.orderNo}) kaydedildi.`);
+    };
+
+    window.editOrder = (orderId) => {
+      const ord = orders.find(o => o.id === orderId);
+      if (!ord) return;
+      document.getElementById('ordEditId').value = ord.id;
+      document.getElementById('formHeaderTitle').textContent = `SİPARİŞ DÜZENLE: ${ord.orderNo}`;
+      document.getElementById('ordNo').value = ord.orderNo || '';
+      document.getElementById('ordDate').value = ord.date || '';
+      document.getElementById('ordCustomer').value = ord.customer || '';
+      document.getElementById('ordDueDate').value = ord.dueDate || '';
+      document.getElementById('ordModel').value = ord.model || '';
+      document.getElementById('ordColor').value = ord.color || '';
+      document.getElementById('ordAccessories').value = ord.accessories || '';
+      orderSizeRows = Array.isArray(ord.sizes) && ord.sizes.length > 0
+        ? ord.sizes.map(s => ({ stockName: s.stockName || '', size: s.size || '', qty: s.qty || 0, unit: s.unit || 'ADET' }))
+        : DEFAULT_SIZES.map(sz => ({ stockName: '', size: sz, qty: 0, unit: 'ADET' }));
+      renderOrderSizeRows();
+      const formSec = document.getElementById('orderFormSection');
+      formSec.classList.remove('hidden');
+      formSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    window.deleteOrder = (orderId) => {
+      orders = orders.filter(o => o.id !== orderId);
+      saveOrders();
+      renderSavedOrders();
+      showToast('Sipariş silindi.');
+    };
+
+    window.sendOrderToProduction = (orderId) => {
+      const ord = orders.find(o => o.id === orderId);
+      if (!ord) return;
+      ord.status = 'ÜRETİMDE';
+      ord.sentToProductionAt = Date.now();
+      saveOrders();
+      renderSavedOrders();
+      showToast(`"${ord.orderNo}" siparişi üretime gönderildi.`);
+    };
+
+    window.exportOrderPNG = async (orderId) => {
+      const el = document.getElementById(`order-capture-${orderId}`);
+      if (!el) return;
+      showToast('Sipariş PNG hazırlanıyor...');
+      try {
+        const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+        const link = document.createElement('a');
+        link.download = `POSKIRAN_SIPARIS_${orderId}_${getFileStamp()}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('Sipariş PNG indirildi.');
+      } catch (e) {
+        showToast('PNG oluşturulurken hata oluştu.', true);
+      }
+    };
+
+    window.exportOrderPDF = async (orderId) => {
+      const el = document.getElementById(`order-capture-${orderId}`);
+      if (!el) return;
+      showToast('Sipariş PDF hazırlanıyor...');
+      try {
+        const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+        const pw = pdf.internal.pageSize.getWidth();
+        const ph = pdf.internal.pageSize.getHeight();
+        const margin = 10;
+        const uw = pw - margin * 2;
+        const uh = ph - margin * 2;
+        let iw = uw;
+        let ih = (canvas.height * uw) / canvas.width;
+        if (ih > uh) {
+          ih = uh;
+          iw = (canvas.width * uh) / canvas.height;
+        }
+        pdf.addImage(imgData, 'PNG', margin + (uw - iw) / 2, margin + (uh - ih) / 2, iw, ih);
+        pdf.save(`POSKIRAN_SIPARIS_${orderId}_${getFileStamp()}.pdf`);
+        showToast('Sipariş PDF indirildi.');
+      } catch (e) {
+        showToast('PDF oluşturulurken hata oluştu.', true);
+      }
+    };
+
+    function renderSavedOrders() {
+      const container = document.getElementById('savedOrdersContainer');
+      const query = String(document.getElementById('searchOrdersInput')?.value || '').trim().toUpperCase();
+      const filtered = query
+        ? orders.filter(o =>
+            (o.orderNo || '').includes(query) ||
+            (o.customer || '').includes(query) ||
+            (o.model || '').includes(query)
+          )
+        : orders;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-8 border border-slate-300 text-center text-sm font-bold text-slate-400">Kayıtlı sipariş bulunamadı. Yukarıdaki "Yeni Sipariş Aç" butonundan sipariş ekleyebilirsiniz.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(ord => {
+        const isProd = ord.status === 'ÜRETİMDE';
+        const isExpanded = expandedOrderId === ord.id;
+        const statusCls = isProd ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-amber-100 text-amber-800 border-amber-300';
+        const rowsHtml = (ord.sizes || []).map(s => `
+          <tr class="border-b border-slate-200">
+            <td class="px-2.5 py-1.5 border border-slate-300 font-bold text-slate-900 uppercase">${escapeHtml(s.stockName || '-')}</td>
+            <td class="px-2.5 py-1.5 border border-slate-300 text-center font-bold uppercase">${escapeHtml(s.size || '-')}</td>
+            <td class="px-2.5 py-1.5 border border-slate-300 text-center font-mono-num font-black">${s.qty || 0}</td>
+            <td class="px-2.5 py-1.5 border border-slate-300 text-center font-black uppercase text-slate-800">${escapeHtml(s.unit || 'ADET')}</td>
+          </tr>
+        `).join('');
+
+        if (!isExpanded) {
+          return `
+            <div onclick="toggleOrderCard('${ord.id}')" class="bg-white rounded-2xl border border-slate-300 shadow-xs hover:shadow-md hover:border-emerald-500 p-4 transition cursor-pointer flex flex-col justify-between gap-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-xs font-extrabold font-mono-num text-emerald-700">${escapeHtml(ord.orderNo)}</div>
+                  <div class="text-base font-black text-slate-900 leading-tight mt-0.5">${escapeHtml(ord.model || '-')}</div>
+                  <div class="text-xs font-bold text-slate-500 mt-0.5">${escapeHtml(ord.customer || '-')}</div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[10px] font-black border shrink-0 ${statusCls}">${isProd ? 'ÜRETİMDE' : 'HAZIR'}</span>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-slate-200 text-xs">
+                <span class="font-mono-num font-bold text-slate-600">${escapeHtml(ord.date || '-')}</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-mono-num font-black">${(ord.totalQty || 0).toLocaleString('tr-TR')} AD</span>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="col-span-full bg-white rounded-2xl border-2 border-emerald-600 shadow-md overflow-hidden">
+            <div id="order-capture-${ord.id}" class="p-4 sm:p-5 bg-white space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-900 pb-3">
+                <div>
+                  <div class="text-xs font-extrabold text-slate-500">POSKIRAN KONFEKSİYON — DEPO SİPARİŞ FORMU</div>
+                  <div class="text-lg font-black text-slate-900 font-mono-num">${escapeHtml(ord.orderNo)} <span class="text-emerald-700 font-sans">• ${escapeHtml(ord.model)}</span></div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="px-3 py-1 rounded-full text-xs font-black border ${statusCls}">${isProd ? 'ÜRETİMDE' : 'HAZIR'}</span>
+                  <span class="px-3 py-1 rounded-xl bg-slate-900 text-white font-mono-num text-xs font-black">TOPLAM: ${(ord.totalQty || 0).toLocaleString('tr-TR')}</span>
+                  <button type="button" onclick="toggleOrderCard('${ord.id}')" data-html2canvas-ignore="true" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+                    <i data-lucide="chevron-up" class="w-4 h-4"></i>
+                    <span>Küçült</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500 font-bold block text-[10px]">FİRMA</span><span class="font-black text-slate-900">${escapeHtml(ord.customer || '-')}</span></div>
+                <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500 font-bold block text-[10px]">RENK</span><span class="font-black text-slate-900">${escapeHtml(ord.color || '-')}</span></div>
+                <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500 font-bold block text-[10px]">TARİH / TERMİN</span><span class="font-black text-slate-900 font-mono-num">${escapeHtml(ord.date || '-')}${ord.dueDate ? ` / ${escapeHtml(ord.dueDate)}` : ''}</span></div>
+              </div>
+
+              <div class="overflow-x-auto custom-scroll">
+                <table class="w-full border-collapse text-xs">
+                  <thead>
+                    <tr class="text-white text-[11px] font-black italic uppercase tracking-wide">
+                      <th class="px-2.5 py-2 border border-slate-900 bg-[#FF0000] text-center">STOK ADI</th>
+                      <th class="px-2.5 py-2 border border-slate-900 bg-[#00B050] text-center">BEDEN</th>
+                      <th class="px-2.5 py-2 border border-slate-900 bg-[#FFC000] text-slate-900 text-center">MİKTAR</th>
+                      <th class="px-2.5 py-2 border border-slate-900 bg-[#000000] text-center">BİRİM</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div class="grid grid-cols-1 gap-2 text-xs">
+                <div class="p-2.5 rounded-lg bg-amber-50/60 border border-amber-200"><span class="font-black text-amber-900 block text-[10px] uppercase">Aksesuar / Depo Notu</span><span class="text-slate-700">${escapeHtml(ord.accessories || '-')}</span></div>
+              </div>
+            </div>
+
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="exportOrderPNG('${ord.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition cursor-pointer">
+                  <i data-lucide="image" class="w-3.5 h-3.5 text-sky-400"></i>
+                  <span>PNG Kaydet</span>
+                </button>
+                <button type="button" onclick="exportOrderPDF('${ord.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition cursor-pointer">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                  <span>PDF Kaydet</span>
+                </button>
+                <button type="button" onclick="sendOrderToProduction('${ord.id}')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg ${isProd ? 'bg-emerald-700 text-white' : 'bg-emerald-600 hover:bg-emerald-700 text-white'} text-xs font-black transition cursor-pointer">
+                  <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                  <span>${isProd ? 'Üretimde' : 'Üretime Gönder'}</span>
+                </button>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="editOrder('${ord.id}')" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold transition cursor-pointer">Düzenle</button>
+                <button type="button" onclick="deleteOrder('${ord.id}')" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-bold transition cursor-pointer">Sil</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    window.onload = () => {
+      document.getElementById('ordDate').value = new Date().toISOString().slice(0, 10);
+      loadOrders();
+      renderOrderSizeRows();
+      renderSavedOrders();
+      if (window.lucide) lucide.createIcons();
+    };
+  </script>
+</body>
+</html>
