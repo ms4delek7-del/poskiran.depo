@@ -195,6 +195,7 @@
                   <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-[#00B050] min-w-[110px]">BEDEN</th>
                   <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-[#FFC000] text-slate-900 min-w-[120px]">MİKTAR</th>
                   <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-[#000000] min-w-[120px]">BİRİM</th>
+                  <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-slate-700 min-w-[155px]">DURUM</th>
                   <th class="px-2 py-2.5 text-center bg-slate-800 w-14 not-italic">SİL</th>
                 </tr>
               </thead>
@@ -264,7 +265,7 @@
     let orders = [];
     let expandedOrderId = null;
     let activeRoomCode = 'POSKIRAN-ANA';
-    let orderSizeRows = DEFAULT_SIZES.map(sz => ({ stockName: '', size: sz, qty: 0, unit: 'ADET' }));
+    let orderSizeRows = DEFAULT_SIZES.map(sz => ({ stockName: '', size: sz, qty: 0, unit: 'ADET', status: 'TESLİM ALINMADI' }));
 
     function normalizeRoomCode(roomCode) {
       return String(roomCode || 'POSKIRAN-ANA')
@@ -417,7 +418,12 @@
 
     function renderOrderSizeRows() {
       const tbody = document.getElementById('orderSizeRowsBody');
-      tbody.innerHTML = orderSizeRows.map((row, idx) => `
+      tbody.innerHTML = orderSizeRows.map((row, idx) => {
+        const isDelivered = (row.status || 'TESLİM ALINMADI') === 'TESLİM ALINDI';
+        const statusBtnCls = isDelivered
+          ? 'bg-emerald-500 hover:bg-emerald-400 text-white shadow-[0_0_12px_rgba(16,185,129,0.85)] border-emerald-300'
+          : 'bg-red-600 hover:bg-red-500 text-white shadow-[0_0_12px_rgba(239,68,68,0.85)] border-red-300';
+        return `
         <tr>
           <td class="p-1.5 border-r border-slate-200">
             <input type="text" value="${escapeHtml(row.stockName || '')}" placeholder="Stok adı giriniz..."
@@ -442,16 +448,29 @@
               <option value="RULO" ${row.unit === 'RULO' ? 'selected' : ''}>RULO</option>
             </select>
           </td>
+          <td class="p-1.5 border-r border-slate-200 text-center">
+            <button type="button" onclick="toggleOrderSizeRowStatus(${idx})"
+              class="w-full px-2 py-1.5 rounded-lg border text-[11px] font-black uppercase tracking-wide transition cursor-pointer ${statusBtnCls}">
+              ${isDelivered ? 'TESLİM ALINDI' : 'TESLİM ALINMADI'}
+            </button>
+          </td>
           <td class="p-1.5 text-center">
             <button type="button" onclick="removeOrderSizeRow(${idx})" class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition cursor-pointer" title="Satırı Sil">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
             </button>
           </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
       calcOrderFormTotal();
       if (window.lucide) lucide.createIcons();
     }
+
+    window.toggleOrderSizeRowStatus = (idx) => {
+      if (!orderSizeRows[idx]) return;
+      orderSizeRows[idx].status = orderSizeRows[idx].status === 'TESLİM ALINDI' ? 'TESLİM ALINMADI' : 'TESLİM ALINDI';
+      renderOrderSizeRows();
+    };
 
     window.updateOrderSizeRow = (idx, field, val) => {
       if (!orderSizeRows[idx]) return;
@@ -464,7 +483,7 @@
     };
 
     window.addOrderSizeRow = () => {
-      orderSizeRows.push({ stockName: '', size: '', qty: 0, unit: 'ADET' });
+      orderSizeRows.push({ stockName: '', size: '', qty: 0, unit: 'ADET', status: 'TESLİM ALINMADI' });
       renderOrderSizeRows();
     };
 
@@ -478,7 +497,7 @@
       document.getElementById('ordEditId').value = '';
       document.getElementById('formHeaderTitle').textContent = 'DEPO SİPARİŞ FORMU';
       document.getElementById('ordDate').value = new Date().toISOString().slice(0, 10);
-      orderSizeRows = DEFAULT_SIZES.map(sz => ({ stockName: '', size: sz, qty: 0, unit: 'ADET' }));
+      orderSizeRows = DEFAULT_SIZES.map(sz => ({ stockName: '', size: sz, qty: 0, unit: 'ADET', status: 'TESLİM ALINMADI' }));
       renderOrderSizeRows();
     };
 
@@ -499,7 +518,8 @@
           stockName: r.stockName || '',
           size: r.size || '-',
           qty: Math.max(0, Number(r.qty) || 0),
-          unit: r.unit || 'ADET'
+          unit: r.unit || 'ADET',
+          status: r.status || 'TESLİM ALINMADI'
         })),
         totalQty,
         status: 'HAZIR',
@@ -536,8 +556,8 @@
       document.getElementById('ordColor').value = ord.color || '';
       document.getElementById('ordAccessories').value = ord.accessories || '';
       orderSizeRows = Array.isArray(ord.sizes) && ord.sizes.length > 0
-        ? ord.sizes.map(s => ({ stockName: s.stockName || '', size: s.size || '', qty: s.qty || 0, unit: s.unit || 'ADET' }))
-        : DEFAULT_SIZES.map(sz => ({ stockName: '', size: sz, qty: 0, unit: 'ADET' }));
+        ? ord.sizes.map(s => ({ stockName: s.stockName || '', size: s.size || '', qty: s.qty || 0, unit: s.unit || 'ADET', status: s.status || 'TESLİM ALINMADI' }))
+        : DEFAULT_SIZES.map(sz => ({ stockName: '', size: sz, qty: 0, unit: 'ADET', status: 'TESLİM ALINMADI' }));
       renderOrderSizeRows();
       const formSec = document.getElementById('orderFormSection');
       formSec.classList.remove('hidden');
@@ -559,6 +579,14 @@
       saveOrders();
       renderSavedOrders();
       showToast(`"${ord.orderNo}" siparişi üretime gönderildi.`);
+    };
+
+    window.toggleSavedOrderRowStatus = (orderId, rowIdx) => {
+      const ord = orders.find(o => o.id === orderId);
+      if (!ord || !ord.sizes || !ord.sizes[rowIdx]) return;
+      ord.sizes[rowIdx].status = ord.sizes[rowIdx].status === 'TESLİM ALINDI' ? 'TESLİM ALINMADI' : 'TESLİM ALINDI';
+      saveOrders();
+      renderSavedOrders();
     };
 
     window.exportOrderPNG = async (orderId) => {
@@ -625,14 +653,26 @@
         const isProd = ord.status === 'ÜRETİMDE';
         const isExpanded = expandedOrderId === ord.id;
         const statusCls = isProd ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-amber-100 text-amber-800 border-amber-300';
-        const rowsHtml = (ord.sizes || []).map(s => `
+        const rowsHtml = (ord.sizes || []).map((s, sIdx) => {
+          const isDeliv = (s.status || 'TESLİM ALINMADI') === 'TESLİM ALINDI';
+          const badgeCls = isDeliv
+            ? 'bg-emerald-500 hover:bg-emerald-400 text-white shadow-[0_0_10px_rgba(16,185,129,0.85)] border-emerald-300'
+            : 'bg-red-600 hover:bg-red-500 text-white shadow-[0_0_10px_rgba(239,68,68,0.85)] border-red-300';
+          return `
           <tr class="border-b border-slate-200">
             <td class="px-2.5 py-1.5 border border-slate-300 font-bold text-slate-900 uppercase">${escapeHtml(s.stockName || '-')}</td>
             <td class="px-2.5 py-1.5 border border-slate-300 text-center font-bold uppercase">${escapeHtml(s.size || '-')}</td>
             <td class="px-2.5 py-1.5 border border-slate-300 text-center font-mono-num font-black">${s.qty || 0}</td>
             <td class="px-2.5 py-1.5 border border-slate-300 text-center font-black uppercase text-slate-800">${escapeHtml(s.unit || 'ADET')}</td>
+            <td class="px-2 py-1.5 border border-slate-300 text-center">
+              <button type="button" onclick="toggleSavedOrderRowStatus('${ord.id}', ${sIdx})"
+                class="px-2.5 py-1 rounded-lg border text-[10px] font-black uppercase tracking-wide transition cursor-pointer ${badgeCls}">
+                ${isDeliv ? 'TESLİM ALINDI' : 'TESLİM ALINMADI'}
+              </button>
+            </td>
           </tr>
-        `).join('');
+        `;
+        }).join('');
 
         if (!isExpanded) {
           return `
@@ -685,6 +725,7 @@
                       <th class="px-2.5 py-2 border border-slate-900 bg-[#00B050] text-center">BEDEN</th>
                       <th class="px-2.5 py-2 border border-slate-900 bg-[#FFC000] text-slate-900 text-center">MİKTAR</th>
                       <th class="px-2.5 py-2 border border-slate-900 bg-[#000000] text-center">BİRİM</th>
+                      <th class="px-2.5 py-2 border border-slate-900 bg-slate-700 text-center">DURUM</th>
                     </tr>
                   </thead>
                   <tbody>${rowsHtml}</tbody>
