@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#065f46" />
+  <meta name="application-name" content="POSKIRAN Depo" />
+  <meta name="description" content="POSKIRAN KONFEKSİYON Depo ve Stok Yönetim Uygulaması" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="POSKIRAN Depo" />
+  <link id="pwaAppIconLink" rel="icon" type="image/png" />
+  <link id="pwaAppleIconLink" rel="apple-touch-icon" />
+  <link id="pwaManifestLink" rel="manifest" />
+  <title>POSKIRAN KONFEKSİYON — DEPO YÖNETİMİ</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- PNG & PDF Export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 6px;
+    }
+    @keyframes purpleStatusFlow {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .th-status-animated {
+      background: linear-gradient(270deg, #581c87, #7e22ce, #a855f7, #c084fc, #6b21a8, #581c87);
+      background-size: 300% 300%;
+      animation: purpleStatusFlow 3.5s ease infinite;
+    }
+    .header-depo-gradient {
+      background: linear-gradient(270deg, #065f46, #047857, #059669, #0f766e, #065f46);
+      background-size: 300% 300%;
+      animation: purpleStatusFlow 7s ease infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ÜST BAR -->
+  <header class="header-depo-gradient text-white shadow-lg sticky top-0 z-30 border-b border-emerald-900/40">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-3 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shadow shrink-0">
+          <i data-lucide="package" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-xl font-black tracking-tight text-white leading-tight">
+            POSKIRAN KONFEKSİYON <span class="text-emerald-200">—</span> <span class="text-amber-200">DEPO YÖNETİMİ</span>
+          </h1>
+          <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-white/90">
+            <span class="font-mono-num font-bold" id="liveClockLabel">00:00:00</span>
+            <span class="text-white/50">•</span>
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/25 border border-white/20 font-semibold">
+              <span class="w-2 h-2 rounded-full bg-emerald-300" id="syncDot"></span>
+              <span id="syncStatusText">Bulut Senkron Hazır</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center bg-black/25 border border-white/20 rounded-xl px-2.5 py-1.5 text-xs">
+          <span class="text-white/80 mr-1.5 hidden sm:inline">Senkron Kodu:</span>
+          <input id="depoRoomCodeInput" type="text" value="POSKIRAN-ANA" maxlength="24"
+            class="bg-transparent font-mono-num font-bold text-white w-28 sm:w-32 focus:outline-none uppercase" />
+          <button type="button" onclick="applyDepoRoomCode()" class="ml-1 px-2.5 py-1 bg-white/20 hover:bg-white/30 text-white rounded-lg text-[11px] font-bold transition cursor-pointer">
+            Bağla
+          </button>
+        </div>
+
+        <button type="button" onclick="openOrderForm()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-emerald-900 hover:bg-emerald-50 text-xs font-black shadow transition cursor-pointer">
+          <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i>
+          <span>Yeni Sipariş Aç</span>
+        </button>
+
+        <button type="button" onclick="toggleStockDepoSection()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 text-slate-950 hover:bg-amber-300 text-xs font-black shadow transition cursor-pointer">
+          <i data-lucide="boxes" class="w-4 h-4"></i>
+          <span>Stok Depo (<span id="stockDepoCountBadge">0</span>)</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 space-y-5">
+
+    <!-- YENİ SİPARİŞ FORMU (VARSAYILAN GİZLİ) -->
+    <section id="orderFormSection" class="hidden bg-white rounded-2xl shadow-md border-2 border-emerald-600 overflow-hidden">
+      <div class="px-4 sm:px-6 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <i data-lucide="file-plus-2" class="w-5 h-5 text-emerald-400"></i>
+          <h2 id="formHeaderTitle" class="text-sm sm:text-base font-black tracking-tight">DEPO SİPARİŞ FORMU</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="resetOrderForm()" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold transition cursor-pointer">
+            Temizle
+          </button>
+          <button type="button" onclick="closeOrderForm()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition cursor-pointer">
+            <i data-lucide="x" class="w-4 h-4"></i>
+            <span>Kapat</span>
+          </button>
+        </div>
+      </div>
+
+      <form id="orderForm" onsubmit="handleSaveOrder(event)" class="p-4 sm:p-6 space-y-4">
+        <input type="hidden" id="ordEditId" value="" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">Sipariş No</label>
+            <input id="ordNo" type="text" required placeholder="ÖRN: SIP-2026-001"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono-num font-bold uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">Tarih</label>
+            <input id="ordDate" type="date" required
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono-num font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">Firma / Müşteri</label>
+            <input id="ordCustomer" type="text" required placeholder="Firma adı"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">Model Kodu / Adı</label>
+            <input id="ordModel" type="text" required placeholder="Model"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">Renk</label>
+            <input id="ordColor" type="text" placeholder="Renk"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">Termin Tarihi</label>
+            <input id="ordDueDate" type="date"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono-num font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div class="sm:col-span-1 lg:col-span-3">
+            <label class="block text-[11px] font-extrabold text-slate-600 uppercase mb-1">Aksesuar / Depo Malzeme Notları</label>
+            <input id="ordAccessories" type="text" placeholder="Düğme, fermuar, etiket, koli vb. notlar..."
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <!-- STOK / BEDEN / GÖNDERİLEN / TESLİM ALINAN / FARK / BİRİM / DURUM TABLOSU -->
+        <div class="border border-slate-300 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-100 border-b border-slate-300 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-black text-slate-800 uppercase">Stok &amp; Beden Dağılımı</span>
+            <div class="flex items-center gap-3">
+              <span class="text-xs font-mono-num font-black text-emerald-800">Toplam Gönderilen: <span id="ordFormTotalQty">0</span></span>
+              <button type="button" onclick="addOrderSizeRow()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>Satır Ekle</span>
+              </button>
+            </div>
+          </div>
+          <div class="overflow-x-auto custom-scroll">
+            <table class="w-full text-xs border-collapse">
+              <thead>
+                <tr class="text-white text-[11px] font-black italic uppercase tracking-wide border-b border-slate-900">
+                  <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-[#FF0000] min-w-[200px]">STOK ADI</th>
+                  <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-[#00B050] min-w-[110px]">BEDEN</th>
+                  <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-[#FFC000] text-slate-900 min-w-[115px]">GÖNDERİLEN</th>
+                  <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-sky-600 text-white min-w-[125px]">TESLİM ALINAN</th>
+                  <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-slate-700 text-white min-w-[95px]">FARK</th>
+                  <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-[#000000] min-w-[120px]">BİRİM</th>
+                  <th class="px-3 py-2.5 text-center border-r border-slate-900 th-status-animated text-white min-w-[155px]">DURUM</th>
+                  <th class="px-2 py-2.5 text-center bg-slate-800 w-14 not-italic">SİL</th>
+                </tr>
+              </thead>
+              <tbody id="orderSizeRowsBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeOrderForm()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition cursor-pointer">
+            Vazgeç
+          </button>
+          <button type="submit" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow transition cursor-pointer">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            <span>Siparişi Kaydet</span>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- STOK DEPO PANELİ -->
+    <section id="stockDepoSection" class="hidden bg-white rounded-2xl shadow-sm border-2 border-amber-400 overflow-hidden">
+      <div class="px-4 sm:px-6 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-black tracking-tight text-amber-300">STOK DEPO YÖNETİMİ</h2>
+          <p class="text-xs text-slate-300 mt-0.5">Stok, beden, miktar, birim, gönderilen ve kalan adetleri tüm cihazlarda senkronize olarak takip edin.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="addStockDepoRow()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Yeni Stok Satırı</span>
+          </button>
+          <button type="button" onclick="saveAndSyncStockDepo()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black transition cursor-pointer">
+            <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+            <span>Kaydet &amp; Eşitle</span>
+          </button>
+          <button type="button" onclick="toggleStockDepoSection()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold transition cursor-pointer">
+            <i data-lucide="x" class="w-4 h-4"></i>
+            <span>Kapat</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-4 overflow-x-auto custom-scroll">
+        <table class="w-full text-xs border-collapse">
+          <thead>
+            <tr class="text-white text-[11px] font-black italic uppercase tracking-wide border-b border-slate-900">
+              <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-[#FF0000] min-w-[180px]">STOK</th>
+              <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-[#00B050] min-w-[100px]">BEDEN</th>
+              <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-[#FFC000] text-slate-900 min-w-[110px]">MİKTAR</th>
+              <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-[#000000] min-w-[115px]">BİRİM</th>
+              <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-sky-600 min-w-[115px]">GÖNDERİLEN</th>
+              <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-indigo-700 min-w-[110px]">KALAN</th>
+              <th class="px-2 py-2.5 text-center bg-slate-800 w-14 not-italic">SİL</th>
+            </tr>
+          </thead>
+          <tbody id="stockDepoBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- KAYITLI SİPARİŞLER LİSTESİ -->
+    <section id="orderListSection" class="space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm sm:text-base font-black text-slate-900 uppercase">Kayıtlı Siparişler</h2>
+          <span id="orderTotalCountBadge" class="px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-xs font-mono-num font-black">0</span>
+        </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <input id="orderSearchInput" type="text" oninput="renderSavedOrders()" placeholder="Sipariş no, firma veya model ara..."
+            class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold w-full sm:w-72 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <button type="button" onclick="forcePullAll()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer shrink-0">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span>Eşitle</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="savedOrdersContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- KAYITLI STOK DEPO ÖZET LİSTESİ -->
+    <section id="savedStockDepoListSection" class="space-y-3 pt-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm sm:text-base font-black text-slate-900 uppercase">Kayıtlı Stok Depo Verileri</h2>
+          <span id="savedStockCountBadge" class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-mono-num font-black">0</span>
+        </div>
+      </div>
+      <div id="savedStockDepoCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    </section>
+
+  </main>
+
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    const STORAGE_KEY = 'poskiran_depo_orders_v1';
+    const STOCK_STORAGE_KEY = 'poskiran_stok_depo_v1';
+    const ROOM_PREF_KEY = 'poskiran_active_room_code';
+    const SYNC_PREFIX = 'poskiran_sync_';
+    const CLOUD_TEXTDB_BASE = 'https://textdb.dev/api/data';
+    const DEFAULT_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+
+    // PWA Kaydı (Web, Android & iOS Yüklenebilir Uygulama)
+    (function registerDepoPWA() {
+      try {
+        function buildPngIcon(size) {
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const r = Math.round(size * 0.18);
+          ctx.fillStyle = '#065f46';
+          ctx.beginPath();
+          ctx.moveTo(r, 0);
+          ctx.lineTo(size - r, 0);
+          ctx.quadraticCurveTo(size, 0, size, r);
+          ctx.lineTo(size, size - r);
+          ctx.quadraticCurveTo(size, size, size - r, size);
+          ctx.lineTo(r, size);
+          ctx.quadraticCurveTo(0, size, 0, size - r);
+          ctx.lineTo(0, r);
+          ctx.quadraticCurveTo(0, 0, r, 0);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#fde68a';
+          ctx.font = `900 ${Math.round(size * 0.42)}px Inter, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('DP', size / 2, size * 0.53);
+          return canvas.toDataURL('image/png');
+        }
+
+        const icon192 = buildPngIcon(192);
+        const icon512 = buildPngIcon(512);
+        const appIconLink = document.getElementById('pwaAppIconLink');
+        const appleIconLink = document.getElementById('pwaAppleIconLink');
+        if (appIconLink) appIconLink.href = icon192;
+        if (appleIconLink) appleIconLink.href = icon192;
+
+        const baseUrl = window.location.href.split('#')[0];
+        const scopeUrl = baseUrl.substring(0, baseUrl.lastIndexOf('/') + 1) || './';
+        const manifest = {
+          id: 'com.poskiran.konfeksiyon.depoyonetimi',
+          name: 'POSKIRAN KONFEKSİYON — DEPO YÖNETİMİ',
+          short_name: 'POSKIRAN Depo',
+          description: 'POSKIRAN KONFEKSİYON Depo ve Stok Yönetim Uygulaması',
+          lang: 'tr-TR',
+          dir: 'ltr',
+          start_url: baseUrl,
+          scope: scopeUrl,
+          display: 'standalone',
+          display_override: ['standalone', 'minimal-ui'],
+          orientation: 'any',
+          background_color: '#065f46',
+          theme_color: '#065f46',
+          categories: ['business', 'productivity'],
+          icons: [
+            { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+          ]
+        };
+        const manifestLink = document.getElementById('pwaManifestLink');
+        if (manifestLink) {
+          manifestLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+        }
+
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+          const swCode = [
+            "const CACHE_NAME = 'poskiran-depo-pwa-v1';",
+            "self.addEventListener('install', function() { self.skipWaiting(); });",
+            "self.addEventListener('activate', function(e) { e.waitUntil(self.clients.claim()); });",
+            "self.addEventListener('fetch', function(e) {",
+            "  if (e.request.method !== 'GET') return;",
+            "  e.respondWith(fetch(e.request).catch(function() { return caches.match(e.request); }));",
+            "});"
+          ].join('\n');
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        }
+      } catch (e) {}
+    })();
+
+    let orders = [];
+    let stockItems = [];
+    let orderSizeRows = [];
+    let expandedOrderId = null;
+    let activeRoomCode = 'POSKIRAN-ANA';
+    let ordersUpdatedAt = 0;
+    let stockUpdatedAt = 0;
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getFileStamp() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function getSavedRoomCode() {
+      try {
+        return String(localStorage.getItem(ROOM_PREF_KEY) || 'POSKIRAN-ANA')
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9_-]/g, '') || 'POSKIRAN-ANA';
+      } catch (e) {
+        return 'POSKIRAN-ANA';
+      }
+    }
+
+    function showToast(msg, isError = false) {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-bold text-white flex items-center gap-2 transition-opacity ${
+        isError ? 'bg-red-600' : 'bg-slate-900 border border-slate-700'
+      }`;
+      el.innerHTML = `<span class="w-2 h-2 rounded-full ${isError ? 'bg-white' : 'bg-emerald-400'}"></span><span>${escapeHtml(msg)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    function updateSyncLabel(text, ok = true) {
+      const lbl = document.getElementById('syncStatusText');
+      const dot = document.getElementById('syncDot');
+      if (lbl) lbl.textContent = text;
+      if (dot) dot.className = `w-2 h-2 rounded-full ${ok ? 'bg-emerald-300' : 'bg-amber-300'}`;
+    }
+
+    window.applyDepoRoomCode = async () => {
+      const inp = document.getElementById('depoRoomCodeInput');
+      const val = String(inp?.value || 'POSKIRAN-ANA').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'POSKIRAN-ANA';
+      if (inp) inp.value = val;
+      activeRoomCode = val;
+      try { localStorage.setItem(ROOM_PREF_KEY, val); } catch (e) {}
+      await pullAllDepoFromCloud();
+      renderSavedOrders();
+      renderStockDepoTable();
+      renderSavedStockDepoCards();
+      showToast(`Senkron kodu "${val}" olarak bağlandı.`);
+    };
+
+    window.forcePullAll = async () => {
+      await pullAllDepoFromCloud();
+      renderSavedOrders();
+      renderStockDepoTable();
+      renderSavedStockDepoCards();
+      showToast('Bulut verileri eşitlendi.');
+    };
+
+    async function pullAllDepoFromCloud() {
+      const slot = `poskiran_konf_${activeRoomCode.toLowerCase()}_depo`;
+      try {
+        const res = await fetch(`${CLOUD_TEXTDB_BASE}/${slot}?_=${Date.now()}`, { cache: 'no-store' });
+        if (res.ok) {
+          const text = (await res.text()).trim();
+          if (text && text.startsWith('{')) {
+            const parsed = JSON.parse(text);
+            const rTs = Number(parsed.updatedAt) || 0;
+            if (Array.isArray(parsed.orders) && rTs >= ordersUpdatedAt) {
+              orders = parsed.orders;
+              ordersUpdatedAt = rTs;
+              try { localStorage.setItem(STORAGE_KEY, JSON.stringify(orders)); } catch (e) {}
+              renderSavedOrders();
+            }
+          }
+        }
+      } catch (e) {}
+
+      const stockSlot = `poskiran_konf_${activeRoomCode.toLowerCase()}_stok_depo`;
+      try {
+        const res = await fetch(`${CLOUD_TEXTDB_BASE}/${stockSlot}?_=${Date.now()}`, { cache: 'no-store' });
+        if (res.ok) {
+          const text = (await res.text()).trim();
+          if (text && text.startsWith('{')) {
+            const parsed = JSON.parse(text);
+            const rTs = Number(parsed.updatedAt) || 0;
+            if (Array.isArray(parsed.stockItems) && rTs >= stockUpdatedAt) {
+              stockItems = parsed.stockItems;
+              stockUpdatedAt = rTs;
+              try { localStorage.setItem(STOCK_STORAGE_KEY, JSON.stringify(stockItems)); } catch (e) {}
+              renderStockDepoTable();
+            }
+          }
+        }
+      } catch (e) {}
+      updateSyncLabel('Bulut Senkron Aktif', true);
+    }
+
+    async function syncOrdersToCloud() {
+      const ts = Date.now();
+      ordersUpdatedAt = ts;
+      const payload = {
+        roomCode: activeRoomCode,
+        updatedAt: ts,
+        orders
+      };
+      try { localStorage.setItem(`${SYNC_PREFIX}${activeRoomCode}_depo`, JSON.stringify(payload)); } catch (e) {}
+      if (typeof BroadcastChannel !== 'undefined') {
+        try {
+          const bc = new BroadcastChannel('poskiran_sync_bus');
+          bc.postMessage({ type: 'DEPO_UPDATE', roomCode: activeRoomCode, updatedAt: ts, orders });
+          bc.close();
+        } catch (e) {}
+      }
+      try {
+        const slot = `poskiran_konf_${activeRoomCode.toLowerCase()}_depo`;
+        await fetch(`${CLOUD_TEXTDB_BASE}/${slot}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify(payload)
+        });
+        updateSyncLabel('Bulut Senkron Aktif', true);
+      } catch (e) {
+        updateSyncLabel('Yerel Kayıt (Çevrimdışı)', false);
+      }
+    }
+
+    async function syncStockDepoToCloud() {
+      const ts = Date.now();
+      stockUpdatedAt = ts;
+      const payload = {
+        roomCode: activeRoomCode,
+        updatedAt: ts,
+        stockItems
+      };
+      try { localStorage.setItem(`${SYNC_PREFIX}${activeRoomCode}_stok_depo`, JSON.stringify(payload)); } catch (e) {}
+      try {
+        const slot = `poskiran_konf_${activeRoomCode.toLowerCase()}_stok_depo`;
+        await fetch(`${CLOUD_TEXTDB_BASE}/${slot}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify(payload)
+        });
+        updateSyncLabel('Bulut Senkron Aktif', true);
+      } catch (e) {
+        updateSyncLabel('Yerel Kayıt (Çevrimdışı)', false);
+      }
+    }
+
+    function loadOrders() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        orders = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(orders)) orders = [];
+      } catch (e) {
+        orders = [];
+      }
+    }
+
+    function saveOrdersLocal() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(orders)); } catch (e) {}
+    }
+
+    function loadStockDepo() {
+      try {
+        const raw = localStorage.getItem(STOCK_STORAGE_KEY);
+        stockItems = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(stockItems)) stockItems = [];
+      } catch (e) {
+        stockItems = [];
+      }
+      const badge = document.getElementById('stockDepoCountBadge');
+      if (badge) badge.textContent = String(stockItems.length);
+    }
+
+    /* STOK DEPO */
+    window.toggleStockDepoSection = () => {
+      const sec = document.getElementById('stockDepoSection');
+      if (!sec) return;
+      sec.classList.toggle('hidden');
+      if (!sec.classList.contains('hidden')) {
+        renderStockDepoTable();
+        sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+
+    window.addStockDepoRow = () => {
+      stockItems.push({ id: `STK-${Date.now()}`, stock: '', size: '', qty: 0, remaining: 0, unit: 'ADET', sent: 0, sentConfirmed: false });
+      renderStockDepoTable();
+    };
+
+    window.removeStockDepoRow = (idx) => {
+      stockItems.splice(idx, 1);
+      renderStockDepoTable();
+    };
+
+    window.updateStockDepoRow = (idx, field, val) => {
+      if (!stockItems[idx]) return;
+      if (field === 'qty') {
+        const newQty = Math.max(0, Number(val) || 0);
+        stockItems[idx].qty = newQty;
+        if (!stockItems[idx].hasSentHistory) {
+          stockItems[idx].remaining = newQty;
+        }
+        const remEl = document.getElementById(`stk-rem-${idx}`);
+        if (remEl) {
+          const rem = stockItems[idx].remaining !== undefined ? Number(stockItems[idx].remaining) : newQty;
+          remEl.textContent = String(rem);
+          remEl.className = `px-2.5 py-2 border-r border-slate-200 text-center font-mono-num font-black ${rem < 0 ? 'bg-red-100 text-red-700' : 'bg-indigo-50 text-indigo-800'}`;
+        }
+      } else if (field === 'sent') {
+        stockItems[idx].sent = Math.max(0, Number(val) || 0);
+      } else {
+        stockItems[idx][field] = String(val || '').toUpperCase();
+      }
+    };
+
+    window.sendStockRowToProduction = async (idx) => {
+      const item = stockItems[idx];
+      if (!item) return;
+      const sendVal = Math.max(0, Number(item.sent) || 0);
+      if (sendVal <= 0) {
+        showToast('Lütfen önce gönderilecek miktarı girin.', true);
+        return;
+      }
+      const currentRem = item.remaining !== undefined ? Number(item.remaining) : (Number(item.qty) || 0);
+      item.remaining = currentRem - sendVal;
+      item.hasSentHistory = true;
+      item.sent = 0; // Kutu ve buton bir sonraki işlem için eski haline döner
+      item.sentConfirmed = false;
+      renderStockDepoTable();
+      try { localStorage.setItem(STOCK_STORAGE_KEY, JSON.stringify(stockItems)); } catch (e) {}
+      await syncStockDepoToCloud();
+      showToast(`${sendVal} ${item.unit || 'ADET'} üretime gönderildi. Kalan: ${item.remaining}`);
+    };
+
+    window.saveAndSyncStockDepo = async () => {
+      try { localStorage.setItem(STOCK_STORAGE_KEY, JSON.stringify(stockItems)); } catch (e) {}
+      const badge = document.getElementById('stockDepoCountBadge');
+      if (badge) badge.textContent = String(stockItems.length);
+      await syncStockDepoToCloud();
+      showToast('Stok Depo kaydedildi ve bulutla eşitlendi.');
+    };
+
+    function renderStockDepoTable() {
+      const tbody = document.getElementById('stockDepoBody');
+      const badge = document.getElementById('stockDepoCountBadge');
+      if (badge) badge.textContent = String(stockItems.length);
+      if (!tbody) return;
+      if (stockItems.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-xs font-bold text-slate-400">Henüz stok kaydı yok. "Yeni Stok Satırı" ile ekleyebilirsiniz.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = stockItems.map((item, idx) => {
+        const rem = item.remaining !== undefined ? Number(item.remaining) : (Number(item.qty) || 0);
+        return `
+          <tr>
+            <td class="p-1.5 border-r border-slate-200">
+              <input type="text" value="${escapeHtml(item.stock || '')}" placeholder="Stok adı"
+                onchange="updateStockDepoRow(${idx}, 'stock', this.value)"
+                class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold uppercase focus:outline-none focus:ring-2 focus:ring-red-500" />
+            </td>
+            <td class="p-1.5 border-r border-slate-200">
+              <input type="text" value="${escapeHtml(item.size || '')}" placeholder="Beden"
+                onchange="updateStockDepoRow(${idx}, 'size', this.value)"
+                class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-bold uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </td>
+            <td class="p-1.5 border-r border-slate-200">
+              <input type="number" min="0" value="${item.qty || ''}" placeholder="0"
+                oninput="updateStockDepoRow(${idx}, 'qty', this.value)"
+                class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-center font-mono-num font-black focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </td>
+            <td class="p-1.5 border-r border-slate-200">
+              <select onchange="updateStockDepoRow(${idx}, 'unit', this.value)"
+                class="w-full px-2 py-1.5 rounded-lg bg-slate-900 text-white border border-slate-700 text-center text-xs font-black uppercase cursor-pointer">
+                <option value="ADET" ${(item.unit || 'ADET') === 'ADET' ? 'selected' : ''}>ADET</option>
+                <option value="METRE" ${item.unit === 'METRE' ? 'selected' : ''}>METRE</option>
+                <option value="RULO" ${item.unit === 'RULO' ? 'selected' : ''}>RULO</option>
+              </select>
+            </td>
+            <td class="p-1.5 border-r border-slate-200">
+              <div class="flex items-center gap-1.5">
+                <input type="number" min="0" value="${item.sent || ''}" placeholder="0"
+                  oninput="updateStockDepoRow(${idx}, 'sent', this.value)"
+                  class="w-20 px-2 py-1.5 rounded-lg border border-slate-200 text-center font-mono-num font-black text-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                <button type="button" onclick="sendStockRowToProduction(${idx})"
+                  class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase whitespace-nowrap transition cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs">
+                  <i data-lucide="send" class="w-3 h-3"></i>
+                  <span>Üretime Gönder</span>
+                </button>
+              </div>
+            </td>
+            <td id="stk-rem-${idx}" class="px-2.5 py-2 border-r border-slate-200 text-center font-mono-num font-black ${
+              rem < 0 ? 'bg-red-100 text-red-700' : 'bg-indigo-50 text-indigo-800'
+            }">
+              ${rem}
+            </td>
+            <td class="p-1.5 text-center">
+              <button type="button" onclick="removeStockDepoRow(${idx})" class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition cursor-pointer" title="Sil">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    /* SİPARİŞ FORMU */
+    window.openOrderForm = () => {
+      resetOrderForm();
+      const sec = document.getElementById('orderFormSection');
+      if (sec) {
+        sec.classList.remove('hidden');
+        sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      if (window.lucide) lucide.createIcons();
+    };
+
+    window.closeOrderForm = () => {
+      const sec = document.getElementById('orderFormSection');
+      if (sec) sec.classList.add('hidden');
+    };
+
+    window.resetOrderForm = () => {
+      const form = document.getElementById('orderForm');
+      if (form) form.reset();
+      document.getElementById('ordEditId').value = '';
+      document.getElementById('formHeaderTitle').textContent = 'DEPO SİPARİŞ FORMU';
+      const dateEl = document.getElementById('ordDate');
+      if (dateEl) dateEl.value = new Date().toISOString().slice(0, 10);
+      orderSizeRows = DEFAULT_SIZES.map(sz => ({
+        stockName: '',
+        size: sz,
+        qty: 0,
+        deliveredQty: 0,
+        unit: 'ADET',
+        status: 'TESLİM ALINMADI'
+      }));
+      renderOrderSizeRows();
+    };
+
+    function calcOrderFormTotal() {
+      const total = orderSizeRows.reduce((s, r) => s + (Math.max(0, Number(r.qty) || 0)), 0);
+      const el = document.getElementById('ordFormTotalQty');
+      if (el) el.textContent = total.toLocaleString('tr-TR');
+    }
+
+    function renderOrderSizeRows() {
+      const tbody = document.getElementById('orderSizeRowsBody');
+      if (!tbody) return;
+      tbody.innerHTML = orderSizeRows.map((row, idx) => {
+        const isDelivered = (row.status || 'TESLİM ALINMADI') === 'TESLİM ALINDI';
+        const diff = (Number(row.deliveredQty) || 0) - (Number(row.qty) || 0);
+        const diffCls = diff < 0 ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700';
+        const statusBtnCls = isDelivered
+          ? 'bg-emerald-500 hover:bg-emerald-400 text-white shadow-[0_0_12px_rgba(16,185,129,0.85)] border-emerald-300'
+          : 'bg-red-600 hover:bg-red-500 text-white shadow-[0_0_12px_rgba(239,68,68,0.85)] border-red-300';
+        return `
+          <tr>
+            <td class="p-1.5 border-r border-slate-200">
+              <input type="text" value="${escapeHtml(row.stockName || '')}" placeholder="Stok adı giriniz..."
+                onchange="updateOrderSizeRow(${idx}, 'stockName', this.value)"
+                class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold uppercase focus:outline-none focus:ring-2 focus:ring-red-500" />
+            </td>
+            <td class="p-1.5 border-r border-slate-200">
+              <input type="text" value="${escapeHtml(row.size || '')}" placeholder="Beden"
+                onchange="updateOrderSizeRow(${idx}, 'size', this.value)"
+                class="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-center font-bold uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </td>
+            <td class="p-1.5 border-r border-slate-200">
+              <input type="number" min="0" value="${row.qty || ''}" placeholder="0"
+                oninput="updateOrderSizeRow(${idx}, 'qty', this.value)"
+                class="w-full px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-center font-mono-num font-black focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </td>
+            <td class="p-1.5 border-r border-slate-200">
+              <input type="number" min="0" value="${row.deliveredQty || ''}" placeholder="0"
+                oninput="updateOrderSizeRow(${idx}, 'deliveredQty', this.value)"
+                class="w-full px-2 py-1.5 rounded-lg bg-sky-50/60 border border-sky-200 text-center font-mono-num font-black text-sky-900 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            </td>
+            <td id="ord-diff-${idx}" class="px-2 py-1.5 border-r border-slate-200 text-center font-mono-num font-black ${diffCls}">
+              ${diff > 0 ? '+' : ''}${diff}
+            </td>
+            <td class="p-1.5 border-r border-slate-200">
+              <select onchange="updateOrderSizeRow(${idx}, 'unit', this.value)"
+                class="w-full px-2 py-1.5 rounded-lg bg-slate-900 text-white border border-slate-700 text-center text-xs font-black uppercase cursor-pointer">
+                <option value="ADET" ${(row.unit || 'ADET') === 'ADET' ? 'selected' : ''}>ADET</option>
+                <option value="METRE" ${row.unit === 'METRE' ? 'selected' : ''}>METRE</option>
+                <option value="RULO" ${row.unit === 'RULO' ? 'selected' : ''}>RULO</option>
+              </select>
+            </td>
+            <td class="p-1.5 border-r border-slate-200 text-center">
+              <button type="button" onclick="toggleOrderSizeRowStatus(${idx})"
+                class="w-full px-2 py-1.5 rounded-lg border text-[11px] font-black uppercase tracking-wide transition cursor-pointer ${statusBtnCls}">
+                ${isDelivered ? 'TESLİM ALINDI' : 'TESLİM ALINMADI'}
+              </button>
+            </td>
+            <td class="p-1.5 text-center">
+              <button type="button" onclick="removeOrderSizeRow(${idx})" class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition cursor-pointer" title="Satırı Sil">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      calcOrderFormTotal();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    window.addOrderSizeRow = () => {
+      orderSizeRows.push({
+        stockName: '',
+        size: '',
+        qty: 0,
+        deliveredQty: 0,
+        unit: 'ADET',
+        status: 'TESLİM ALINMADI'
+      });
+      renderOrderSizeRows();
+    };
+
+    window.removeOrderSizeRow = (idx) => {
+      if (orderSizeRows.length <= 1) return;
+      orderSizeRows.splice(idx, 1);
+      renderOrderSizeRows();
+    };
+
+    window.updateOrderSizeRow = (idx, field, val) => {
+      if (!orderSizeRows[idx]) return;
+      if (field === 'qty' || field === 'deliveredQty') {
+        orderSizeRows[idx][field] = Math.max(0, Number(val) || 0);
+        const diff = (Number(orderSizeRows[idx].deliveredQty) || 0) - (Number(orderSizeRows[idx].qty) || 0);
+        const diffEl = document.getElementById(`ord-diff-${idx}`);
+        if (diffEl) {
+          diffEl.textContent = `${diff > 0 ? '+' : ''}${diff}`;
+          diffEl.className = `px-2 py-1.5 border-r border-slate-200 text-center font-mono-num font-black ${
+            diff < 0 ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'
+          }`;
+        }
+        calcOrderFormTotal();
+      } else {
+        orderSizeRows[idx][field] = String(val || '').toUpperCase();
+      }
+    };
+
+    window.toggleOrderSizeRowStatus = (idx) => {
+      if (!orderSizeRows[idx]) return;
+      orderSizeRows[idx].status = (orderSizeRows[idx].status || 'TESLİM ALINMADI') === 'TESLİM ALINDI'
+        ? 'TESLİM ALINMADI'
+        : 'TESLİM ALINDI';
+      renderOrderSizeRows();
+    };
+
+    window.handleSaveOrder = async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('ordEditId')?.value || '';
+      const orderNo = String(document.getElementById('ordNo')?.value || '').trim().toUpperCase();
+      const date = document.getElementById('ordDate')?.value || new Date().toISOString().slice(0, 10);
+      const customer = String(document.getElementById('ordCustomer')?.value || '').trim().toUpperCase();
+      const model = String(document.getElementById('ordModel')?.value || '').trim().toUpperCase();
+      const color = String(document.getElementById('ordColor')?.value || '').trim().toUpperCase();
+      const dueDate = document.getElementById('ordDueDate')?.value || '';
+      const accessories = String(document.getElementById('ordAccessories')?.value || '').trim();
+
+      const validSizes = orderSizeRows
+        .filter(r => r.stockName || r.size || Number(r.qty) > 0 || Number(r.deliveredQty) > 0)
+        .map(r => ({
+          stockName: String(r.stockName || '').toUpperCase(),
+          size: String(r.size || '').toUpperCase(),
+          qty: Math.max(0, Number(r.qty) || 0),
+          deliveredQty: Math.max(0, Number(r.deliveredQty) || 0),
+          unit: r.unit || 'ADET',
+          status: r.status || 'TESLİM ALINMADI'
+        }));
+
+      const totalQty = validSizes.reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
+
+      if (editId) {
+        const idx = orders.findIndex(o => o.id === editId);
+        if (idx !== -1) {
+          if (orders[idx].status === 'ÜRETİMDE') {
+            showToast('Üretime gönderilen sipariş düzenlenemez.', true);
+            return;
+          }
+          orders[idx] = {
+            ...orders[idx],
+            orderNo,
+            date,
+            customer,
+            model,
+            color,
+            dueDate,
+            accessories,
+            sizes: validSizes,
+            totalQty,
+            updatedAt: Date.now()
+          };
+          expandedOrderId = editId;
+        }
+      } else {
+        const newId = `ORD-${Date.now()}`;
+        orders.unshift({
+          id: newId,
+          orderNo,
+          date,
+          customer,
+          model,
+          color,
+          dueDate,
+          accessories,
+          sizes: validSizes,
+          totalQty,
+          status: 'HAZIR',
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        });
+        expandedOrderId = newId;
+      }
+
+      saveOrdersLocal();
+      closeOrderForm();
+      renderSavedOrders();
+      await syncOrdersToCloud();
+      showToast(`Sipariş "${orderNo}" kaydedildi ve eşitlendi.`);
+    };
+
+    window.toggleOrderCard = (orderId) => {
+      expandedOrderId = expandedOrderId === orderId ? null : orderId;
+      renderSavedOrders();
+    };
+
+    window.editOrder = (orderId) => {
+      const ord = orders.find(o => o.id === orderId);
+      if (!ord) return;
+      if (ord.status === 'ÜRETİMDE') {
+        showToast('Üretime gönderilen sipariş düzenlemeye kapalıdır.', true);
+        return;
+      }
+      document.getElementById('ordEditId').value = ord.id;
+      document.getElementById('ordNo').value = ord.orderNo || '';
+      document.getElementById('ordDate').value = ord.date || '';
+      document.getElementById('ordCustomer').value = ord.customer || '';
+      document.getElementById('ordModel').value = ord.model || '';
+      document.getElementById('ordColor').value = ord.color || '';
+      document.getElementById('ordDueDate').value = ord.dueDate || '';
+      document.getElementById('ordAccessories').value = ord.accessories || '';
+      document.getElementById('formHeaderTitle').textContent = `SİPARİŞ DÜZENLE — ${ord.orderNo}`;
+
+      orderSizeRows = Array.isArray(ord.sizes) && ord.sizes.length > 0
+        ? ord.sizes.map(s => ({ ...s }))
+        : DEFAULT_SIZES.map(sz => ({ stockName: '', size: sz, qty: 0, deliveredQty: 0, unit: 'ADET', status: 'TESLİM ALINMADI' }));
+
+      renderOrderSizeRows();
+      const sec = document.getElementById('orderFormSection');
+      if (sec) {
+        sec.classList.remove('hidden');
+        sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+
+    window.deleteOrder = async (orderId) => {
+      orders = orders.filter(o => o.id !== orderId);
+      if (expandedOrderId === orderId) expandedOrderId = null;
+      saveOrdersLocal();
+      renderSavedOrders();
+      await syncOrdersToCloud();
+      showToast('Sipariş silindi.');
+    };
+
+    window.sendOrderToProduction = async (orderId) => {
+      const ord = orders.find(o => o.id === orderId);
+      if (!ord) return;
+      ord.status = 'ÜRETİMDE';
+      ord.sentAt = Date.now();
+      ord.updatedAt = Date.now();
+      saveOrdersLocal();
+      renderSavedOrders();
+      await syncOrdersToCloud();
+      showToast(`"${ord.orderNo}" üretime gönderildi ve düzenlemeye kilitlendi.`);
+    };
+
+    window.toggleSavedOrderRowStatus = async (orderId, rowIdx) => {
+      const ord = orders.find(o => o.id === orderId);
+      if (!ord) return;
+      if (ord.status === 'ÜRETİMDE') {
+        showToast('Üretime gönderilen siparişin durumu değiştirilemez.', true);
+        return;
+      }
+      if (!ord.sizes || !ord.sizes[rowIdx]) return;
+      ord.sizes[rowIdx].status = (ord.sizes[rowIdx].status || 'TESLİM ALINMADI') === 'TESLİM ALINDI'
+        ? 'TESLİM ALINMADI'
+        : 'TESLİM ALINDI';
+      ord.updatedAt = Date.now();
+      saveOrdersLocal();
+      renderSavedOrders();
+      await syncOrdersToCloud();
+    };
+
+    window.exportOrderPNG = async (orderId) => {
+      const el = document.getElementById(`order-capture-${orderId}`);
+      if (!el) return;
+      showToast('Sipariş PNG hazırlanıyor...');
+      try {
+        const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+        const link = document.createElement('a');
+        link.download = `POSKIRAN_DEPO_SIPARIS_${orderId}_${getFileStamp()}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('Sipariş PNG indirildi.');
+      } catch (err) {
+        showToast('PNG oluşturulurken hata oluştu.', true);
+      }
+    };
+
+    window.exportOrderPDF = async (orderId) => {
+      const el = document.getElementById(`order-capture-${orderId}`);
+      if (!el) return;
+      showToast('Sipariş PDF hazırlanıyor...');
+      const scrollWrap = el.querySelector('.overflow-x-auto');
+      const tableEl = el.querySelector('table');
+      const prevW = el.style.width;
+      const prevMaxW = el.style.maxWidth;
+      const prevOverflow = scrollWrap ? scrollWrap.style.overflowX : '';
+      const fullW = tableEl ? Math.max(tableEl.scrollWidth + 40, el.offsetWidth) : el.offsetWidth;
+      el.style.width = `${fullW}px`;
+      el.style.maxWidth = 'none';
+      if (scrollWrap) scrollWrap.style.overflowX = 'visible';
+      try {
+        const canvas = await html2canvas(el, {
+          scale: 2,
+          width: fullW,
+          windowWidth: fullW + 40,
+          backgroundColor: '#ffffff',
+          useCORS: true
+        });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const pw = pdf.internal.pageSize.getWidth();
+        const ph = pdf.internal.pageSize.getHeight();
+        const margin = 8;
+        const uw = pw - margin * 2;
+        const uh = ph - margin * 2;
+        let iw = uw;
+        let ih = (canvas.height * uw) / canvas.width;
+        if (ih > uh) {
+          ih = uh;
+          iw = (canvas.width * uh) / canvas.height;
+        }
+        const xOff = margin + (uw - iw) / 2;
+        const yOff = margin + (uh - ih) / 2;
+        pdf.addImage(imgData, 'PNG', xOff, yOff, iw, ih);
+        pdf.save(`POSKIRAN_DEPO_SIPARIS_${orderId}_${getFileStamp()}.pdf`);
+        showToast('Sipariş PDF (A4 Dikey) indirildi.');
+      } catch (err) {
+        showToast('PDF oluşturulurken hata oluştu.', true);
+      } finally {
+        el.style.width = prevW;
+        el.style.maxWidth = prevMaxW;
+        if (scrollWrap) scrollWrap.style.overflowX = prevOverflow;
+      }
+    };
+
+    function renderSavedOrders() {
+      const container = document.getElementById('savedOrdersContainer');
+      const countBadge = document.getElementById('orderTotalCountBadge');
+      if (countBadge) countBadge.textContent = String(orders.length);
+      if (!container) return;
+
+      const query = String(document.getElementById('orderSearchInput')?.value || '').trim().toUpperCase();
+      const filtered = query
+        ? orders.filter(o =>
+            (o.orderNo || '').includes(query) ||
+            (o.customer || '').includes(query) ||
+            (o.model || '').includes(query)
+          )
+        : orders;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-8 border border-slate-300 text-center text-sm font-bold text-slate-400">Henüz kayıtlı sipariş yok. "Yeni Sipariş Aç" butonuna tıklayarak sipariş ekleyebilirsiniz.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(ord => {
+        const isProd = ord.status === 'ÜRETİMDE';
+        const isExpanded = expandedOrderId === ord.id;
+        const statusCls = isProd ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-amber-100 text-amber-800 border-amber-300';
+
+        if (!isExpanded) {
+          return `
+            <div onclick="toggleOrderCard('${ord.id}')" class="bg-white rounded-2xl border border-slate-300 shadow-xs hover:shadow-md hover:border-emerald-500 p-4 transition cursor-pointer flex flex-col justify-between gap-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-xs font-extrabold font-mono-num text-emerald-700">${escapeHtml(ord.orderNo)}</div>
+                  <div class="text-base font-black text-slate-900 leading-tight mt-0.5">${escapeHtml(ord.model || '-')}</div>
+                  <div class="text-xs font-bold text-slate-500 mt-0.5">${escapeHtml(ord.customer || '-')}</div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[10px] font-black border shrink-0 ${statusCls}">${isProd ? 'ÜRETİMDE' : 'HAZIR'}</span>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-slate-200 text-xs">
+                <span class="font-mono-num font-bold text-slate-600">${escapeHtml(ord.date || '-')}</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-mono-num font-black">${(ord.totalQty || 0).toLocaleString('tr-TR')} AD</span>
+              </div>
+            </div>
+          `;
+        }
+
+        const rowsHtml = (ord.sizes || []).map((s, rIdx) => {
+          const isDeliv = (s.status || 'TESLİM ALINMADI') === 'TESLİM ALINDI';
+          const diff = (Number(s.deliveredQty) || 0) - (Number(s.qty) || 0);
+          const diffCls = diff < 0 ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700';
+          const btnCls = isDeliv
+            ? 'bg-emerald-500 text-white shadow-[0_0_10px_rgba(16,185,129,0.85)] border-emerald-300'
+            : 'bg-red-600 text-white shadow-[0_0_10px_rgba(239,68,68,0.85)] border-red-300';
+          return `
+            <tr class="border-b border-slate-200">
+              <td class="px-2.5 py-1.5 border border-slate-300 font-bold text-slate-900 uppercase">${escapeHtml(s.stockName || '-')}</td>
+              <td class="px-2.5 py-1.5 border border-slate-300 text-center font-bold uppercase">${escapeHtml(s.size || '-')}</td>
+              <td class="px-2.5 py-1.5 border border-slate-300 text-center font-mono-num font-black">${s.qty || 0}</td>
+              <td class="px-2.5 py-1.5 border border-slate-300 text-center font-mono-num font-black text-sky-700">${s.deliveredQty || 0}</td>
+              <td class="px-2.5 py-1.5 border border-slate-300 text-center font-mono-num font-black ${diffCls}">${diff > 0 ? '+' : ''}${diff}</td>
+              <td class="px-2.5 py-1.5 border border-slate-300 text-center font-black uppercase text-slate-800">${escapeHtml(s.unit || 'ADET')}</td>
+              <td class="px-2 py-1.5 border border-slate-300 text-center">
+                <button type="button" onclick="toggleSavedOrderRowStatus('${ord.id}', ${rIdx})" ${isProd ? 'disabled' : ''}
+                  class="px-2.5 py-1 rounded-lg border text-[10px] font-black uppercase tracking-wide transition ${isProd ? 'opacity-80 cursor-not-allowed' : 'cursor-pointer'} ${btnCls}">
+                  ${isDeliv ? 'TESLİM ALINDI' : 'TESLİM ALINMADI'}
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        return `
+          <div class="col-span-full bg-white rounded-2xl border-2 border-emerald-600 shadow-md overflow-hidden">
+            <div id="order-capture-${ord.id}" class="p-4 sm:p-5 bg-white space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-900 pb-3">
+                <div>
+                  <div class="text-xs font-extrabold text-slate-500">POSKIRAN KONFEKSİYON — DEPO SİPARİŞ FORMU</div>
+                  <div class="text-lg font-black text-slate-900 font-mono-num">${escapeHtml(ord.orderNo)} <span class="text-emerald-700 font-sans">• ${escapeHtml(ord.model)}</span></div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="px-3 py-1 rounded-full text-xs font-black border ${statusCls}">${isProd ? 'ÜRETİMDE (KİLİTLİ)' : 'HAZIR'}</span>
+                  <span class="px-3 py-1 rounded-xl bg-slate-900 text-white font-mono-num text-xs font-black">TOPLAM: ${(ord.totalQty || 0).toLocaleString('tr-TR')}</span>
+                  <button type="button" onclick="toggleOrderCard('${ord.id}')" data-html2canvas-ignore="true" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+                    <i data-lucide="chevron-up" class="w-4 h-4"></i>
+                    <span>Küçült</span>
+                  </button>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500 font-bold block text-[10px]">FİRMA</span><span class="font-black text-slate-900">${escapeHtml(ord.customer || '-')}</span></div>
+                <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500 font-bold block text-[10px]">RENK</span><span class="font-black text-slate-900">${escapeHtml(ord.color || '-')}</span></div>
+                <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500 font-bold block text-[10px]">TARİH / TERMİN</span><span class="font-black text-slate-900 font-mono-num">${escapeHtml(ord.date || '-')}${ord.dueDate ? ` / ${escapeHtml(ord.dueDate)}` : ''}</span></div>
+              </div>
+              <div class="overflow-x-auto custom-scroll">
+                <table class="w-full border-collapse text-xs">
+                  <thead>
+                    <tr class="text-white text-[11px] font-black italic uppercase tracking-wide">
+                      <th class="px-2.5 py-2 border border-slate-900 bg-[#FF0000] text-center">STOK ADI</th>
+                      <th class="px-2.5 py-2 border border-slate-900 bg-[#00B050] text-center">BEDEN</th>
+                      <th class="px-2.5 py-2 border border-slate-900 bg-[#FFC000] text-slate-900 text-center">GÖNDERİLEN</th>
+                      <th class="px-2.5 py-2 border border-slate-900 bg-sky-600 text-center">TESLİM ALINAN</th>
+                      <th class="px-2.5 py-2 border border-slate-900 bg-slate-700 text-center">FARK</th>
+                      <th class="px-2.5 py-2 border border-slate-900 bg-[#000000] text-center">BİRİM</th>
+                      <th class="px-2.5 py-2 border border-slate-900 th-status-animated text-white text-center">DURUM</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+              </div>
+              <div class="p-2.5 rounded-lg bg-amber-50/60 border border-amber-200 text-xs">
+                <span class="font-black text-amber-900 block text-[10px] uppercase">Aksesuar / Depo Notu</span>
+                <span class="text-slate-700">${escapeHtml(ord.accessories || '-')}</span>
+              </div>
+            </div>
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="exportOrderPNG('${ord.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition cursor-pointer">
+                  <i data-lucide="image" class="w-3.5 h-3.5 text-sky-400"></i>
+                  <span>PNG Kaydet</span>
+                </button>
+                <button type="button" onclick="exportOrderPDF('${ord.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition cursor-pointer">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                  <span>PDF Kaydet</span>
+                </button>
+                ${!isProd ? `
+                  <button type="button" onclick="sendOrderToProduction('${ord.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black transition cursor-pointer">
+                    <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                    <span>Üretime Gönder</span>
+                  </button>
+                ` : `
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-200 text-slate-600 text-xs font-black">
+                    <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                    <span>Düzenlemeye Kapalı</span>
+                  </span>
+                `}
+              </div>
+              <div class="flex items-center gap-2">
+                ${!isProd ? `
+                  <button type="button" onclick="editOrder('${ord.id}')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold transition cursor-pointer">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    <span>Düzenle</span>
+                  </button>
+                ` : ''}
+                <button type="button" onclick="deleteOrder('${ord.id}')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition cursor-pointer">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  <span>Sil</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderSavedStockDepoCards() {
+      const container = document.getElementById('savedStockDepoCards');
+      const badge = document.getElementById('savedStockCountBadge');
+      if (badge) badge.textContent = String(stockItems.length);
+      if (!container) return;
+
+      if (stockItems.length === 0) {
+        container.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-6 border border-slate-300 text-center text-xs font-bold text-slate-400">Henüz kayıtlı stok depo verisi yok.</div>`;
+        return;
+      }
+
+      container.innerHTML = stockItems.map((item, idx) => {
+        const rem = item.remaining !== undefined ? Number(item.remaining) : (Number(item.qty) || 0);
+        const qty = Number(item.qty) || 0;
+        return `
+          <div onclick="toggleStockDepoSection()" class="bg-white rounded-2xl border border-amber-300 shadow-xs hover:shadow-md hover:border-amber-500 p-4 transition cursor-pointer flex flex-col justify-between gap-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-xs font-extrabold text-amber-700 uppercase">STOK DEPO</div>
+                <div class="text-sm font-black text-slate-900 uppercase mt-0.5">${escapeHtml(item.stock || 'İSİMSİZ STOK')}</div>
+              </div>
+              <span class="px-2 py-0.5 rounded-lg bg-slate-900 text-white text-[10px] font-black uppercase">${escapeHtml(item.size || '-')}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-xs">
+              <div>
+                <span class="text-[10px] font-bold text-slate-400 block">MİKTAR</span>
+                <span class="font-mono-num font-black text-slate-800">${qty} ${escapeHtml(item.unit || 'ADET')}</span>
+              </div>
+              <div class="text-right">
+                <span class="text-[10px] font-bold text-slate-400 block">KALAN</span>
+                <span class="font-mono-num font-black ${rem < 0 ? 'text-red-600' : 'text-indigo-700'}">${rem} ${escapeHtml(item.unit || 'ADET')}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function startClock() {
+      const tick = () => {
+        const el = document.getElementById('liveClockLabel');
+        if (el) el.textContent = new Date().toLocaleTimeString('tr-TR');
+      };
+      tick();
+      setInterval(tick, 1000);
+    }
+
+    window.onload = async () => {
+      startClock();
+      activeRoomCode = getSavedRoomCode();
+      const rInp = document.getElementById('depoRoomCodeInput');
+      if (rInp) rInp.value = activeRoomCode;
+      const dateEl = document.getElementById('ordDate');
+      if (dateEl) dateEl.value = new Date().toISOString().slice(0, 10);
+      loadOrders();
+      loadStockDepo();
+      renderOrderSizeRows();
+      renderSavedOrders();
+      renderStockDepoTable();
+      renderSavedStockDepoCards();
+      await pullAllDepoFromCloud();
+      renderSavedStockDepoCards();
+      if (window.lucide) lucide.createIcons();
+    };
+  </script>
+</body>
+</html>
