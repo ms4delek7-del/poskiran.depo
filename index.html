@@ -258,6 +258,7 @@
               <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-[#000000] min-w-[115px]">BİRİM</th>
               <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-sky-600 min-w-[115px]">GÖNDERİLEN</th>
               <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-indigo-700 min-w-[110px]">KALAN</th>
+              <th class="px-3 py-2.5 text-center border-r border-slate-900 bg-fuchsia-700 min-w-[130px]">GÖRSEL</th>
               <th class="px-2 py-2.5 text-center bg-slate-800 w-14 not-italic">SİL</th>
             </tr>
           </thead>
@@ -300,6 +301,56 @@
   </main>
 
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- STOK DEPO GÖRSEL BÜYÜTME MODALI -->
+  <div id="stockImageModal" class="fixed inset-0 bg-slate-950/85 z-[60] hidden items-center justify-center p-4" onclick="if(event.target.id==='stockImageModal') closeStockImageModal()">
+    <div class="bg-white rounded-2xl max-w-3xl w-full p-4 shadow-2xl border border-slate-200 space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+        <div>
+          <h3 class="text-sm font-black text-slate-900">STOK DEPO GÖRSELİ</h3>
+          <p id="stockImageMeta" class="text-xs text-slate-500">-</p>
+        </div>
+        <button type="button" onclick="closeStockImageModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer" title="Kapat">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="bg-slate-100 rounded-xl flex items-center justify-center overflow-hidden max-h-[75vh]">
+        <img id="stockImagePreviewEl" src="" alt="Stok Depo Görseli" class="max-h-[75vh] w-auto object-contain" />
+      </div>
+    </div>
+  </div>
+
+  <!-- CANLI KAMERA MODALI (DOĞRUDAN KAMERAYI AÇAR) -->
+  <div id="liveCameraModal" class="fixed inset-0 bg-slate-950/90 z-[70] hidden items-center justify-center p-3 sm:p-4">
+    <div class="bg-slate-900 rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-700 flex flex-col">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between text-white">
+        <div class="flex items-center gap-2">
+          <i data-lucide="camera" class="w-5 h-5 text-fuchsia-400"></i>
+          <h3 class="text-sm font-black uppercase tracking-wide">Stok Depo Canlı Kamera</h3>
+        </div>
+        <button type="button" onclick="closeLiveCamera()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-red-600 text-white flex items-center justify-center transition cursor-pointer" title="Kapat">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="relative bg-black flex items-center justify-center min-h-[280px] max-h-[65vh] overflow-hidden">
+        <video id="liveCameraVideo" autoplay playsinline muted class="w-full max-h-[65vh] object-contain"></video>
+      </div>
+      <div class="px-4 py-3 bg-slate-900 border-t border-slate-800 flex items-center justify-between gap-2">
+        <button type="button" onclick="fallbackCameraInput()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer">
+          Galeriden Seç
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeLiveCamera()" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold transition cursor-pointer">
+            İptal
+          </button>
+          <button type="button" onclick="captureLiveCameraPhoto()" class="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-xs font-black shadow transition cursor-pointer">
+            <i data-lucide="aperture" class="w-4 h-4"></i>
+            <span>Fotoğraf Çek</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script>
     const STORAGE_KEY = 'poskiran_depo_orders_v1';
@@ -594,7 +645,7 @@
     };
 
     window.addStockDepoRow = () => {
-      stockItems.push({ id: `STK-${Date.now()}`, stock: '', size: '', qty: 0, remaining: 0, unit: 'ADET', sent: 0, sentConfirmed: false });
+      stockItems.push({ id: `STK-${Date.now()}`, stock: '', size: '', qty: 0, remaining: 0, unit: 'ADET', sent: 0, sentConfirmed: false, image: '' });
       renderStockDepoTable();
     };
 
@@ -648,7 +699,178 @@
       const badge = document.getElementById('stockDepoCountBadge');
       if (badge) badge.textContent = String(stockItems.length);
       await syncStockDepoToCloud();
+      renderSavedStockDepoCards();
       showToast('Stok Depo kaydedildi ve bulutla eşitlendi.');
+    };
+
+    let activeCameraStream = null;
+    let activeCameraRowIdx = null;
+
+    window.triggerStockCamera = async (idx) => {
+      activeCameraRowIdx = idx;
+      const modal = document.getElementById('liveCameraModal');
+      const video = document.getElementById('liveCameraVideo');
+
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        let stream = null;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment' },
+            audio: false
+          });
+        } catch (err1) {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          } catch (err2) {
+            showToast('Canlı kamera açılamadı. Lütfen izin verin veya galeriden/kamera uygulamasından seçin.', true);
+          }
+        }
+
+        if (stream && modal && video) {
+          activeCameraStream = stream;
+          video.srcObject = stream;
+          video.play().catch(() => {});
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+          if (window.lucide) lucide.createIcons();
+          return;
+        }
+      }
+
+      // Canlı kamera desteklenmiyorsa veya izin verilmediyse modalı açıp kullanıcıya doğrudan seçim butonu sun
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        if (window.lucide) lucide.createIcons();
+      } else {
+        const inp = document.getElementById(`stk-cam-${idx}`);
+        if (inp) inp.click();
+      }
+    };
+
+    window.closeLiveCamera = () => {
+      if (activeCameraStream) {
+        activeCameraStream.getTracks().forEach(track => track.stop());
+        activeCameraStream = null;
+      }
+      const video = document.getElementById('liveCameraVideo');
+      if (video) {
+        video.srcObject = null;
+      }
+      const modal = document.getElementById('liveCameraModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    };
+
+    window.fallbackCameraInput = () => {
+      const idx = activeCameraRowIdx;
+      window.closeLiveCamera();
+      if (idx !== null) {
+        const inp = document.getElementById(`stk-cam-${idx}`);
+        if (inp) inp.click();
+      }
+    };
+
+    window.captureLiveCameraPhoto = async () => {
+      const video = document.getElementById('liveCameraVideo');
+      const idx = activeCameraRowIdx;
+      if (!video || idx === null || !stockItems[idx] || !video.videoWidth) return;
+
+      const maxDim = 1600;
+      let w = video.videoWidth;
+      let h = video.videoHeight;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) {
+          h = Math.round((h * maxDim) / w);
+          w = maxDim;
+        } else {
+          w = Math.round((w * maxDim) / h);
+          h = maxDim;
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.90);
+
+      stockItems[idx].image = dataUrl;
+      closeLiveCamera();
+      try {
+        localStorage.setItem(STOCK_STORAGE_KEY, JSON.stringify(stockItems));
+      } catch (e) {
+        showToast('Cihaz hafızası dolu olabilir.', true);
+      }
+      renderStockDepoTable();
+      renderSavedStockDepoCards();
+      await syncStockDepoToCloud();
+      showToast('Görsel kameradan çekilip kalıcı olarak kaydedildi.');
+    };
+
+    window.handleStockImageCapture = (idx, inputEl) => {
+      const file = inputEl?.files?.[0];
+      if (!file || !stockItems[idx]) return;
+      showToast('Görsel yüksek kalitede işleniyor...');
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = async () => {
+          const maxDim = 1600;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+          stockItems[idx].image = dataUrl;
+          try {
+            localStorage.setItem(STOCK_STORAGE_KEY, JSON.stringify(stockItems));
+          } catch (e) {
+            showToast('Cihaz hafızası dolu olabilir.', true);
+          }
+          renderStockDepoTable();
+          renderSavedStockDepoCards();
+          await syncStockDepoToCloud();
+          showToast('Görsel kalıcı olarak kaydedildi.');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.openStockImageModal = (idx) => {
+      const item = stockItems[idx];
+      if (!item || !item.image) return;
+      const modal = document.getElementById('stockImageModal');
+      const imgEl = document.getElementById('stockImagePreviewEl');
+      const metaEl = document.getElementById('stockImageMeta');
+      if (!modal || !imgEl) return;
+      imgEl.src = item.image;
+      if (metaEl) metaEl.textContent = `${item.stock || 'İSİMSİZ STOK'} • Beden: ${item.size || '-'} • Kalan: ${item.remaining !== undefined ? item.remaining : (item.qty || 0)}`;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    };
+
+    window.closeStockImageModal = () => {
+      const modal = document.getElementById('stockImageModal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     };
 
     function renderStockDepoTable() {
@@ -657,11 +879,12 @@
       if (badge) badge.textContent = String(stockItems.length);
       if (!tbody) return;
       if (stockItems.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-xs font-bold text-slate-400">Henüz stok kaydı yok. "Yeni Stok Satırı" ile ekleyebilirsiniz.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-xs font-bold text-slate-400">Henüz stok kaydı yok. "Yeni Stok Satırı" ile ekleyebilirsiniz.</td></tr>`;
         return;
       }
       tbody.innerHTML = stockItems.map((item, idx) => {
         const rem = item.remaining !== undefined ? Number(item.remaining) : (Number(item.qty) || 0);
+        const hasImg = Boolean(item.image);
         return `
           <tr>
             <td class="p-1.5 border-r border-slate-200">
@@ -703,6 +926,22 @@
               rem < 0 ? 'bg-red-100 text-red-700' : 'bg-indigo-50 text-indigo-800'
             }">
               ${rem}
+            </td>
+            <td class="p-1.5 border-r border-slate-200 text-center">
+              <input id="stk-cam-${idx}" type="file" accept="image/*" capture="environment" class="hidden"
+                onchange="handleStockImageCapture(${idx}, this)" />
+              <div class="flex items-center justify-center gap-1.5">
+                ${hasImg ? `
+                  <button type="button" onclick="openStockImageModal(${idx})" class="w-9 h-9 rounded-lg overflow-hidden border border-fuchsia-300 shadow-xs shrink-0 cursor-pointer" title="Görseli Büyüt">
+                    <img src="${item.image}" alt="Stok" class="w-full h-full object-cover" />
+                  </button>
+                ` : ''}
+                <button type="button" onclick="triggerStockCamera(${idx})"
+                  class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase whitespace-nowrap transition cursor-pointer bg-fuchsia-700 hover:bg-fuchsia-600 text-white shadow-xs">
+                  <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                  <span>${hasImg ? 'Yenile' : 'Kamera'}</span>
+                </button>
+              </div>
             </td>
             <td class="p-1.5 text-center">
               <button type="button" onclick="removeStockDepoRow(${idx})" class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition cursor-pointer" title="Sil">
@@ -1237,12 +1476,16 @@
       container.innerHTML = stockItems.map((item, idx) => {
         const rem = item.remaining !== undefined ? Number(item.remaining) : (Number(item.qty) || 0);
         const qty = Number(item.qty) || 0;
+        const hasImg = Boolean(item.image);
         return `
           <div onclick="toggleStockDepoSection()" class="bg-white rounded-2xl border border-amber-300 shadow-xs hover:shadow-md hover:border-amber-500 p-4 transition cursor-pointer flex flex-col justify-between gap-2.5">
             <div class="flex items-start justify-between gap-2">
-              <div>
-                <div class="text-xs font-extrabold text-amber-700 uppercase">STOK DEPO</div>
-                <div class="text-sm font-black text-slate-900 uppercase mt-0.5">${escapeHtml(item.stock || 'İSİMSİZ STOK')}</div>
+              <div class="flex items-center gap-2.5">
+                ${hasImg ? `<img src="${item.image}" onclick="event.stopPropagation(); openStockImageModal(${idx})" alt="Stok" class="w-11 h-11 rounded-xl object-cover border border-amber-200 shrink-0" title="Görseli Büyüt" />` : ''}
+                <div>
+                  <div class="text-xs font-extrabold text-amber-700 uppercase">STOK DEPO</div>
+                  <div class="text-sm font-black text-slate-900 uppercase mt-0.5">${escapeHtml(item.stock || 'İSİMSİZ STOK')}</div>
+                </div>
               </div>
               <span class="px-2 py-0.5 rounded-lg bg-slate-900 text-white text-[10px] font-black uppercase">${escapeHtml(item.size || '-')}</span>
             </div>
